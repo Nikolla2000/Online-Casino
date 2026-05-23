@@ -46,10 +46,10 @@ const IntroductionSection = () => {
             the comfort of your home.
           </p>
           <div className="features">
-            <div className="feature">
+            {/* <div className="feature">
               <span className="feature-icon">🎰</span>
               <span>100+ Games</span>
-            </div>
+            </div> */}
             <div className="feature">
               <span className="feature-icon">🌎</span>
               <span>Global Players</span>

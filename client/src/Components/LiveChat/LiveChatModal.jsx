@@ -4,7 +4,7 @@ import {
   setActiveChat, 
   addMessage, 
   markMessagesAsRead, 
-  fetchChatMessages
+  fetchChatMessages,
 } from '../../redux/features/chat/chatSlice';
 import { useSocket } from "../../../context/SocketContext";
 import './LiveChatStyles.scss';
@@ -17,10 +17,11 @@ const LiveChatModal = () => {
   const [messageInput, setMessageInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [typingUser, setTypingUser] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
   
   const dispatch = useDispatch();
-  const { activeChat, messages } = useSelector(state => state.chat);
+  const { activeChat, messages, loading } = useSelector(state => state.chat);
   const { user: currentUser } = useSelector(state => state.auth);
   const { socket, isConnected, emit, on, off } = useSocket();
 
@@ -33,10 +34,18 @@ const LiveChatModal = () => {
   }, [messages, activeChat]);
 
   useEffect(() => {
-    if (activeChat && !activeChat.isTemp) {
-      dispatch(fetchChatMessages(activeChat._id));
-    }
+    // if (activeChat && !activeChat.isTemp) {
+      setIsLoading(true);
+      dispatch(fetchChatMessages(activeChat._id)).finally(() => {
+        setIsLoading(false);
+      });
+    // }
   }, [activeChat, dispatch]);
+
+  // useEffect(() => {
+  //   const otherParticipant = getOtherParticipant();
+  //   dispatch(fetchChatHistory(otherParticipant));
+  // }, [activeChat, dispatch])
 
   useEffect(() => {
     if (!socket || !activeChat) return;
@@ -47,11 +56,12 @@ const LiveChatModal = () => {
       if (messageData.chatId === activeChat._id) {
         const normalizedMessage = {
           ...messageData,
-          timestamp: messageData.timestamp ? 
-            (typeof messageData.timestamp === 'string' ? 
-             messageData.timestamp : 
-             new Date(messageData.timestamp).toISOString()) : 
-            new Date().toISOString()
+          _id: messageData._id || `temp_${Date.now()}`,
+          senderId: messageData.senderId,
+          receiverId: messageData.receiverId,
+          content: messageData.content,
+          createdAt: messageData.createdAt || messageData.timestamp || new Date().toISOString(),
+          read: messageData.read || false
         };
   
         dispatch(addMessage({
@@ -62,6 +72,11 @@ const LiveChatModal = () => {
     };
 
     const handleTyping = (data) => {
+      // if (data.chatId !== activeChat._id) {
+      //   const parts = data.chatId.split('_');
+      //   data.chatId = `${parts[0]}_${parts[2]}_${parts[1]}`
+      //   // dispatch(setActiveChat( `${parts[0]}_${parts[2]}_${parts[1]}`));
+      // }
       if (data.chatId === activeChat._id && data.userId !== currentUser._id) {
         setIsTyping(data.isTyping);
         setTypingUser(data.isTyping ? data.username : '');
@@ -105,7 +120,6 @@ const LiveChatModal = () => {
           isTemp: false
         }));
       }
-      console.log(activeChat);
     };
   
     on('chat_created', handleChatCreated);
@@ -129,9 +143,12 @@ const LiveChatModal = () => {
   
         const tempMessage = {
           _id: `temp_${Date.now()}`,
+          chatId: activeChat._id,
           senderId: currentUser._id,
+          receiverId: otherParticipant._id,
           content: messageInput.trim(),
-          timestamp: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
+          read: false,
           isOptimistic: true
         };
   
@@ -160,7 +177,9 @@ const LiveChatModal = () => {
         emit('typing_private', {
           chatId: activeChat._id,
           receiverId: otherParticipant._id,
-          isTyping: text.length > 0
+          isTyping: text.length > 0,
+          username: currentUser.username,
+          userId: currentUser._id
         });
       }
     }
@@ -183,7 +202,18 @@ const LiveChatModal = () => {
   };
 
   const formatTime = (timestamp) => {
-    const date = typeof timestamp === 'string' ? new Date(timestamp) : timestamp;
+    let date;
+    
+    if (timestamp) {
+      date = typeof timestamp === 'string' ? new Date(timestamp) : timestamp;
+    } else {
+      date = new Date();
+    }
+    
+    if (isNaN(date.getTime())) {
+      return 'Invalid date';
+    }
+    
     return date.toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit'
@@ -193,16 +223,27 @@ const LiveChatModal = () => {
   if (!activeChat) return null;
 
   const otherParticipant = getOtherParticipant();
+
   const currentMessages = messages[activeChat._id] || [];
 
-  console.log("messages: ", messages)
+  const normalizedMessages = currentMessages.map(msg => ({
+    ...msg,
+    timestamp: msg.timestamp || msg.createdAt,
+    read: msg.read !== undefined ? msg.read : false
+  }));
+
+  const sortedMessages = [...normalizedMessages].sort((a, b) => {
+    const dateA = new Date(a.timestamp || a.createdAt);
+    const dateB = new Date(b.timestamp || b.createdAt);
+    return dateA - dateB;
+  });
 
   return (
     <div className="livechat-modal-wrapper">
       <div className="chat-header">
         <div className="chat-user-info">
           <div className="user-avatar">
-            {otherParticipant?.profileImage ? (
+            {otherParticipant?.profileImage != '/images/user.png' ? (
               <img 
                 src={new URL(`${otherParticipant.profileImage}`, apiURL).href} 
                 alt={otherParticipant.username}
@@ -231,14 +272,14 @@ const LiveChatModal = () => {
       </div>
 
       <div className="chat-messages">
-        {currentMessages.length === 0 ? (
+        {sortedMessages.length === 0 ? (
           <div className="no-messages">
             <div className="empty-icon">💬</div>
             <p>No messages yet</p>
             <span>Start a conversation with {otherParticipant?.username}</span>
           </div>
         ) : (
-          currentMessages.map((msg) => (
+          sortedMessages.map((msg) => (
             <div
               key={msg._id}
               className={`message ${msg.senderId === currentUser._id ? 'own-message' : 'other-message'}`}

@@ -75,7 +75,7 @@ const HeaderSection = () => {
           </ButtonLink>
         </div>
 
-        <div className="stats-container">
+        {/* <div className="stats-container">
           <div className="stat">
             <span className="stat-number">10K+</span>
             <span className="stat-label">Players Online</span>
@@ -88,7 +88,7 @@ const HeaderSection = () => {
             <span className="stat-number">24/7</span>
             <span className="stat-label">Support</span>
           </div>
-        </div>
+        </div> */}
       </div>
 
       <div className="scroll-indicator">

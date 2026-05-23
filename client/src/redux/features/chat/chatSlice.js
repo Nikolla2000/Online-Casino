@@ -22,11 +22,20 @@ export const createChat = createAsyncThunk(
 export const fetchChatMessages = createAsyncThunk(
   'chat/fetchChatMessages',
   async (chatId, { getState }) => {
+    if (!chatId || chatId.toString().startsWith('temp_')) return null;
     const { accessToken } = getState().auth;
     const response = await chatAPI.getChatMessages(chatId, accessToken);
     return response.data;
   }
 );
+
+export const fetchChatHistory = createAsyncThunk(
+  'chat/fetchChatHistory',
+  async (otherParticipant) => {
+    const res = await chatAPI.getChatHistory(otherParticipant);
+    return res.data;
+  }
+)
 
 const chatSlice = createSlice({
   name: 'chat',
@@ -46,6 +55,20 @@ const chatSlice = createSlice({
       if (!state.messages[chatId]) {
         state.messages[chatId] = [];
       }
+
+      if (!message.isOptimistic) {
+        const optimisticIndex = state.messages[chatId].findIndex(
+          m => m.isOptimistic &&
+            m.content === message.content &&
+            m.senderId === message.senderId?.toString()
+        );
+
+        if (optimisticIndex !== -1) {
+          state.messages[chatId][optimisticIndex] = message;
+          return;
+        }
+      }
+
       state.messages[chatId].push(message);
     },
     updateChatLastMessage: (state, action) => {
@@ -71,9 +94,14 @@ const chatSlice = createSlice({
         state.chats = action.payload;
       })
       .addCase(fetchChatMessages.fulfilled, (state, action) => {
+        if (!action.payload) return;
         const { chatId, messages } = action.payload;
         state.messages[chatId] = messages;
-      });
+      })
+      .addCase(fetchChatHistory.fulfilled, (state, action) => {
+        const { messages } = action.payload;
+        state.messages[0] = messages;
+      })
   }
 });
 

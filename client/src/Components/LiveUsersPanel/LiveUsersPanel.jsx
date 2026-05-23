@@ -13,7 +13,7 @@ import './LiveUsersPanel.scss';
 import { useSelector, useDispatch } from 'react-redux';
 import LoadingSpinner from '../Spinner/Spinner';
 import { useNavigate } from 'react-router';
-import { setActiveChat } from '../../redux/features/chat/chatSlice';
+import { createChat, setActiveChat } from '../../redux/features/chat/chatSlice';
 import { normalizeDates } from '../../utils/normalizeDates';
 import { userAPI } from '../../services/api/userAPI';
 import { useGetBlockedUsers } from '../../hooks/useGetBlockedUsers';
@@ -67,40 +67,26 @@ const LiveUsersPanel = ({ isOpen, onClose }) => {
     }
   }
 
-  const handleStartChat = (user) => {
-    const existingChat = chats.find(chat => 
-      chat.participants.some(p => p._id === user._id)
-    );
-    
-    if (existingChat) {
-      const normalizedChat = normalizeDates(existingChat);
-      dispatch(setActiveChat(normalizedChat));
-    } else {
-      const ids = [currentUser._id, user._id];
-      ids.sort();
-      const tempChat = normalizeDates({
-        // _id: `temp_${Date.now()}`,
-        _id: `temp_${ids[0]}_${ids[1]}`,
-        participants: [
-          { 
-            _id: currentUser._id, 
-            username: currentUser.username,
-            profileImage: currentUser.profileImage
-          },
-          { 
-            _id: user._id, 
-            username: user.username,
-            profileImage: user.profileImage
-          }
-        ],
-        isTemp: true,
-        lastActivity: new Date()
-      });
-      dispatch(setActiveChat(tempChat));
+const handleStartChat = async (user) => {
+  const existingChat = chats.find(chat => 
+    chat.participants.some(p => p._id === user._id)
+  );
+  
+  if (existingChat) {
+    dispatch(setActiveChat(normalizeDates(existingChat)));
+  } else {
+    try {
+      const result = await dispatch(createChat(user._id));
+      if (result.payload?.chat) {
+        dispatch(setActiveChat(normalizeDates(result.payload.chat)));
+      }
+    } catch (error) {
+      console.error('Failed to create chat:', error);
     }
-    
-    onClose();
-  };
+  }
+  
+  onClose();
+};
 
   const handleViewProfile = (userId) => {
     if (userId === currentUser._id) {

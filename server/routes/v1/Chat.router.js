@@ -5,7 +5,8 @@ const {
   getChatMessages,
   createChat,
   markMessagesAsRead,
-  deleteChat
+  deleteChat,
+  getChatHistory
 } = require('../../controllers/Chat.controller.js');
 const { verifyJWT } = require('../../middleware/authentication.js');
 
@@ -17,5 +18,6 @@ router.post('/', createChat);
 router.get('/:chatId/messages', getChatMessages);
 router.put('/:chatId/messages/read', markMessagesAsRead);
 router.delete('/:chatId', deleteChat);
+// router.get('/:receiverId/messages', getChatHistory);
 
 module.exports = router;

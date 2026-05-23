@@ -10,25 +10,24 @@ const setupSocket = (io) => {
         if (userId) {
           socket.userId = userId;
           socket.userData = userData;
-          console.log(`User connected: ${socket.id}, User ID: ${socket.userId}`);
         }
 
         socket.on('join_user_room', (userId) => {
             socket.join(`user_${userId}`);
-            console.log(`User ${socket.id} joined personal room: user_${userId}`);
         });
 
         socket.on('join_chat', async (chatId) => {
             try {
               if(chatId.startsWith('temp_')) {
-                console.log('Temporary chat detected, skipping database lookup');
                 socket.join(`chat_${chatId}`);
+
+                socket.join(`user_${userId}`);
                 return;
               }
                 const chat = await Chat.findById(chatId).populate('participants');
                 if (chat && chat.participants.some((p) => p._id.toString() === socket.userId)) {
                     socket.join(`chat_${chatId}`);
-                    console.log(`User ${socket.userId} joined chat: ${chatId}`);
+                    socket.join(`user_${userId}`);
                 }
 
                 await Message.updateMany(
@@ -52,7 +51,6 @@ const setupSocket = (io) => {
         socket.on('private_message', async (data) => {
           try {
             const { receiverId, content, chatId } = data;
-            console.log("data:", data);
             
             let chat;
 
@@ -73,6 +71,7 @@ const setupSocket = (io) => {
                 tempChatId: chatId,
                 realChatId: chat._id
               });
+
               socket.to(`user_${receiverId}`).emit('chat_created', {
                 tempChatId: chatId,
                 realChatId: chat._id
@@ -85,12 +84,13 @@ const setupSocket = (io) => {
             }
             
             if (!chat || !socket.userId || !chat.participants.some((p) => p._id.toString() === socket.userId)) {
-              console.log("PAK VLIZA")
               return socket.emit('message_error', { error: 'Access denied' });
             }
+
             const message = new Message({
               chatId: chat._id,
               senderId: socket.userId,
+              receiverId: receiverId,
               content: content.trim()
             });
             await message.save();
@@ -117,11 +117,12 @@ const setupSocket = (io) => {
         });
       
           socket.on('typing_private', (data) => {
-            const { chatId, receiverId, isTyping } = data;
+            const { chatId, receiverId, isTyping, username } = data;
             socket.to(`user_${receiverId}`).emit('user_typing_private', {
               chatId,
               userId: socket.userId,
-              isTyping
+              isTyping,
+              username
             });
           });
       

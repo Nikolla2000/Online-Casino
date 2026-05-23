@@ -23,5 +23,9 @@ export const chatAPI = {
     return api.post(`/v1/chats/${chatId}/messages`, { content }, {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
-  }
+  },
+
+  // getChatHistory: async (otherParticipant) => {
+  //     return await api.get(`/v1/chats/${otherParticipant._id}/messages`)
+  // }
 };

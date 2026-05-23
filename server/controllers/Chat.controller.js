@@ -1,3 +1,4 @@
+const asyncHandler = require('../helpers/asyncHandler');
 const Chat = require('../models/Chat.model');
 const Message = require('../models/Message.model');
 
@@ -57,13 +58,14 @@ const getChatMessages = async (req, res) => {
     }
 
     const messages = await Message.find({ chatId })
-      .populate('senderId', 'username profileImage')
-      .sort({ createdAt: 1 })
-      .limit(100);
+    // .populate('senderId', 'username profileImage')
+    .sort({ createdAt: 1 })
+    .limit(100);
 
     res.status(200).json({
       success: true,
       count: messages.length,
+      chatId,
       messages
     });
   } catch (error) {
@@ -208,10 +210,37 @@ const deleteChat = async (req, res) => {
   }
 };
 
+/**
+ * Get messages history between users when opening chat
+ * 
+ * @route GET /server/v1/chats/:receiverId/messages
+ * @access Private
+ * @returns {Promise<void>} sends JSON response with chats history
+ */
+const getChatHistory = asyncHandler(async(req, res) => {
+  const { receiverId } = req.params;
+
+  const messages = await Message.find({
+    $or: [
+      { senderId: req.userId, receiverId: receiverId },
+      { senderId: receiverId, receiverId: req.userId },
+    ]
+  })
+  .sort({ createdAt: 1 })
+  .limit(100);
+
+  res.status(200).json({
+    success: true,
+    count: messages.length,
+    messages
+  });
+})
+
 module.exports = {
   getUserChats,
   getChatMessages,
   createChat,
   markMessagesAsRead,
-  deleteChat
+  deleteChat,
+  getChatHistory
 };
