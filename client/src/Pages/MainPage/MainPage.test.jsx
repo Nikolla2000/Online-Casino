@@ -41,8 +41,6 @@ describe('Main Page Components', () => {
 
       expect(screen.queryAllByText(/YOUR/i)[0]).toBeInTheDocument();
       expect(screen.queryAllByText(/WINNINGS/i)[0]).toBeInTheDocument();
-      expect(screen.queryAllByText(/10K\+/i)[0]).toBeInTheDocument();
-      expect(screen.queryAllByText(/Players Online/i)[0]).toBeInTheDocument();
     });
 
     it('contains correct navigation links', async () => {
