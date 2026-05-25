@@ -10,13 +10,10 @@ const apiURL = import.meta.env.VITE_ENV !== 'production'
 
 const BlockedUser = ({ blockedUser }) => {
     const navigate = useNavigate();
-    console.log(blockedUser)
 
     const handleViewProfile = () => {
         navigate(`/profile/${blockedUser._id}`)
     }
-
-    const handleUnblock = () => {}
 
     return (
         <div className="blocked-user-card">

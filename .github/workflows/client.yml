@@ -35,6 +35,10 @@ jobs:
       - name: Run Vitest tests
         working-directory: ./client
         run: npx vitest run --reporter=verbose
+        env:
+          VITE_ENV: ${{ secrets.VITE_ENV }}
+          VITE_LOCAL_SERVER_URL: ${{ secrets.VITE_LOCAL_SERVER_URL }}
+          VITE_PRODUCTION_SERVER_URL: ${{ secrets.VITE_PRODUCTION_SERVER_URL }}
 
   build-and-deploy:
     name: Build & Deploy to Netlify
